@@ -9,4 +9,4 @@ export default defineConfig([
   // the pre-ESLint-10 scope API. Rules remain the Next core-web-vitals set.
   { languageOptions: { parser: tseslint.parser } },
   globalIgnores(['.next/**', '.next-dev/**', '.claude/**', '.agents/**', '.codex/**', 'public/sw.js', 'public/workbox-*.js', 'public/swe-worker-*.js']),
-])
+]);

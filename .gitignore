@@ -28,7 +28,6 @@ yarn-error.log*
 
 # local env files
 .env*.local
-.env
 
 # mcp config (contains secrets)
 .mcp.json
@@ -54,3 +53,4 @@ tsc_errors.log
 public/sw.js.map
 public/workbox-*.js.map
 public/fallback-*.js.map
+config.bat
