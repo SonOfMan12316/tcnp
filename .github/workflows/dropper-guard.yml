@@ -1,0 +1,56 @@
+name: dropper-guard
+
+# Fails the build if the npm-ws dropper, or anything shaped like it, appears.
+# Added 2026-12-04 after an implant was found planted in several repositories.
+# See the incident notes for the full indicators.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject known dropper filenames
+        run: |
+          hits=$(git ls-files | grep -E '(^|/)init$|(^|/)\.vscode/ini$' || true)
+          if [ -n "$hits" ]; then
+            echo "::error::Dropper filename found:"; echo "$hits"
+            exit 1
+          fi
+          echo "No dropper filenames."
+
+      - name: Reject obfuscated single-line payloads
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            case "$f" in
+              *.min.js|*.map|*lock.json|*.lock|*.json|*.svg|*.otf|*.ttf|*.woff*|*.eot|*.patch|*.md|*.txt|*.pen) continue;;
+              */node_modules/*|*/dist/*|*/build/*|*/.next/*|public/*) continue;;
+            esac
+            [ -f "$f" ] || continue
+            longest=$(awk '{ if (length($0) > m) m = length($0) } END { print m+0 }' "$f")
+            if [ "$longest" -gt 30000 ]; then
+              echo "::error::$f has a ${longest}-character line"
+              fail=1
+            fi
+          done < <(git ls-files)
+          [ "$fail" -eq 0 ] || exit 1
+          echo "No oversized single-line payloads."
+
+      - name: Reject npm scripts running a bare local file
+        run: |
+          fail=0
+          while IFS= read -r pj; do
+            bad=$(grep -oE '"[a-z:]+" *: *"[^"]*node +[a-zA-Z0-9_.-]+[^"/]*"' "$pj" 2>/dev/null \
+                  | grep -vE 'node_modules|next|vite|tsc|nest|react-scripts|dist/|build/|scripts/' || true)
+            if [ -n "$bad" ]; then
+              echo "::error::$pj wires a bare local file into an npm script:"; echo "$bad"
+              fail=1
+            fi
+          done < <(git ls-files '*package.json')
+          [ "$fail" -eq 0 ] || exit 1
+          echo "No suspicious npm script wiring."
